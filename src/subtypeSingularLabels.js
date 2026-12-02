@@ -10,6 +10,10 @@
  * spelled out here. Only the HEADING uses this: filters, listing pages and SEO
  * slugs keep the catalog label untouched.
  *
+ * NOW THE FALLBACK: the catalog carries each subtype's singular as its col 6 (seeded from this
+ * map, then written by Admin › Property types › Publish), and singularSubtypeLabel reads that
+ * first. This map only covers a catalog published before that column existed.
+ *
  * ⚠ ADDING OR RENAMING A SUBTYPE IN subtypes.json? Add / update its line here.
  *   `npm test` in this package checks every subtype in the 4prop catalog has an
  *   entry and prints the missing ones ready to paste. Until it is added, the
@@ -181,5 +185,7 @@ export const SUBTYPE_SINGULAR_LABELS = {
  */
 export function singularSubtypeLabel(subtype) {
   if (!subtype) return '';
-  return SUBTYPE_SINGULAR_LABELS[String(subtype.id)] || subtype.label || '';
+  // The catalog's own (subtypes.json col 6, written by Admin › Property types › Publish) first:
+  // an id keeps its number when EACH renames it, so this map can name the OLD subject.
+  return subtype.singular || SUBTYPE_SINGULAR_LABELS[String(subtype.id)] || subtype.label || '';
 }

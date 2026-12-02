@@ -25,7 +25,8 @@ const catalogPath = CANDIDATES.find((p) => existsSync(p));
 const catalog = JSON.parse(readFileSync(catalogPath, 'utf8'));
 
 test(`every subtype in the catalog has a singular label (${path.relative(process.cwd(), catalogPath)})`, () => {
-  const missing = catalog.filter(([id]) => !SUBTYPE_SINGULAR_LABELS[String(id)]);
+  // The catalog's own singular (col 6) counts: a subtype added by a publish has no line here.
+  const missing = catalog.filter((row) => !(typeof row[6] === 'string' && row[6]) && !SUBTYPE_SINGULAR_LABELS[String(row[0])]);
   assert.equal(
     missing.length,
     0,
@@ -57,4 +58,9 @@ test('the heading uses the singular label', () => {
     }),
     'Shop for rent in Bermondsey, SE1',
   );
+});
+
+test('the catalog\'s own singular wins over the map (a renamed id names a new subject)', () => {
+  assert.equal(singularSubtypeLabel({ id: 83, label: 'Tertiary / Rural Office', singular: 'Tertiary / Rural Office' }), 'Tertiary / Rural Office');
+  assert.equal(singularSubtypeLabel({ id: 83, label: 'Disaster Recovery' }), 'Disaster Recovery');
 });

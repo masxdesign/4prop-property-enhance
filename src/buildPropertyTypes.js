@@ -17,10 +17,10 @@ export default function buildPropertyTypes(
     if (!subs) return {};
     if (!Array.isArray(subs)) return subs || {};
     return Object.fromEntries(
-      subs.map(([id, label, alias, alias2, tid, slug]) => {
+      subs.map(([id, label, alias, alias2, tid, slug, singular]) => {
         const normalizedAlias =
           alias === '' ? alias2 : (alias2 === '' ? alias : `${alias},${alias2}`);
-        return [Number(id), [label, normalizedAlias, tid, slug]];
+        return [Number(id), [label, normalizedAlias, tid, slug, singular]];
       }),
     );
   };
@@ -98,7 +98,7 @@ export default function buildPropertyTypes(
               return null;
             }
 
-            const [curr_label, curr_alias, , curr_slug] = subtypesIdMap[pstid] || [];
+            const [curr_label, curr_alias, , curr_slug, curr_singular] = subtypesIdMap[pstid] || [];
             if (!curr_label) return null;
 
             const overrideLabel = subtypeLabelById[pstid];
@@ -118,6 +118,8 @@ export default function buildPropertyTypes(
               alias: aliasVal,
               parentId: typeId,
               ...(curr_slug ? { slug: curr_slug } : {}),
+              // Its singular for the property page heading (subtypes.json col 6).
+              ...(curr_singular ? { singular: curr_singular } : {}),
             };
           })
           .filter(Boolean),
