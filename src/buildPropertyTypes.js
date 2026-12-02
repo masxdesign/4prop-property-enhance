@@ -1,4 +1,8 @@
+import { isRetiredPropertyType, isRetiredSubtype } from './retiredPropertyTypes.js';
+
 /**
+ * Retired types (Unspecified) are left out of every catalog built here: see retiredPropertyTypes.js.
+ *
  * @param {Array} typesFullList
  * @param {Array|Object} subtypes
  * @param {Array|null} allowedTypes
@@ -65,13 +69,14 @@ export default function buildPropertyTypes(
     .map(([id, label, pstids, alias_, alias, slug]) => {
       const typeId = toNum(id);
 
+      if (isRetiredPropertyType(typeId)) return null;
       if (hasAllowedTypeFilter && !allowedTypeIds.includes(typeId)) return null;
 
       const subtypesFullList = String(pstids || '')
         .split('.')
         .filter(Boolean)
         .map(toNum)
-        .filter((n) => !Number.isNaN(n));
+        .filter((n) => !Number.isNaN(n) && !isRetiredSubtype(n, typeId));
 
       const outsideAllowedCount = subtypesFullList.filter((pstid) => !allowedSubtypeIds.includes(pstid)).length;
       const overlapExists =

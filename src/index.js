@@ -7,6 +7,12 @@ export {
   parsePropertyPictures,
 } from './propertyPhotoUrls.js';
 export { default as buildPropertyTypes } from './buildPropertyTypes.js';
+export {
+  RETIRED_TYPE_IDS,
+  RETIRED_SUBTYPE_IDS,
+  isRetiredPropertyType,
+  isRetiredSubtype,
+} from './retiredPropertyTypes.js';
 export { default as makeEnhancedCompanies } from './makeEnhancedCompanies.js';
 export { parsePropertyAddressLine, PROPERTY_ADDRESS_UNAVAILABLE } from './parsePropertyAddressLine.js';
 export { escapetext, decodeLegacyPropertyText } from './escapetext.js';
