@@ -17,10 +17,10 @@ export default function buildPropertyTypes(
     if (!subs) return {};
     if (!Array.isArray(subs)) return subs || {};
     return Object.fromEntries(
-      subs.map(([id, label, alias, alias2, tid]) => {
+      subs.map(([id, label, alias, alias2, tid, slug, singular]) => {
         const normalizedAlias =
           alias === '' ? alias2 : (alias2 === '' ? alias : `${alias},${alias2}`);
-        return [Number(id), [label, normalizedAlias, tid]];
+        return [Number(id), [label, normalizedAlias, tid, slug, singular]];
       }),
     );
   };
@@ -62,7 +62,7 @@ export default function buildPropertyTypes(
     : {};
 
   return (typesFullList ?? [])
-    .map(([id, label, pstids, alias_, alias]) => {
+    .map(([id, label, pstids, alias_, alias, slug]) => {
       const typeId = toNum(id);
 
       if (hasAllowedTypeFilter && !allowedTypeIds.includes(typeId)) return null;
@@ -89,13 +89,16 @@ export default function buildPropertyTypes(
         label: allowedTypeLabel ?? label,
         alias: typeAlias,
         alias_,
+        // The listing address stored for this id (types.json col 5), so a rename never moves it.
+        // Absent in an older catalog: readers then compute it from the label, as before.
+        ...(slug ? { slug } : {}),
         subtypes: subtypesFullList
           .map((pstid) => {
             if (overlapExists && hasAllowedSubFilter && !allowedSubtypeIds.includes(pstid)) {
               return null;
             }
 
-            const [curr_label, curr_alias] = subtypesIdMap[pstid] || [];
+            const [curr_label, curr_alias, , curr_slug, curr_singular] = subtypesIdMap[pstid] || [];
             if (!curr_label) return null;
 
             const overrideLabel = subtypeLabelById[pstid];
@@ -114,6 +117,9 @@ export default function buildPropertyTypes(
               label: overrideLabel ?? curr_label,
               alias: aliasVal,
               parentId: typeId,
+              ...(curr_slug ? { slug: curr_slug } : {}),
+              // Its singular for the property page heading (subtypes.json col 6).
+              ...(curr_singular ? { singular: curr_singular } : {}),
             };
           })
           .filter(Boolean),
