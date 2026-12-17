@@ -7,6 +7,11 @@ import {
   normaliseHideIdentityMask,
   effectiveSiteMask,
   hiddenParts,
+  buildHideContext,
+  maskPropertyRow,
+  maskPropertyRows,
+  needsViewerOrg,
+  pruneCompanies,
 } from '../src/hideIdentity.js';
 
 test("EACH's bits", () => {
@@ -43,4 +48,47 @@ test('a part is hidden only when the property AND the site say so', () => {
   assert.equal(hiddenParts(1 | 8, 1).agents, true);
   assert.equal(hiddenParts(1 | 8, 1).pics, false);
   assert.equal(hiddenParts(null, HIDE_IDENTITY_ALL).bits, 0);
+});
+
+// AgentAB: the managing agent stands in for every property's agents, for everyone.
+const agentAb = (extra = {}) => buildHideContext({
+  advertiserId: 7,
+  advertiser: { name: 'Their site', logo_url: '/l.webp', stand_in: { name: 'SHW', phone: '01273 876 200' } },
+  ...extra,
+});
+const rowOf826 = () => ({
+  pid: 1, hideidentity: 4, streetnumber: '12', cids: ',826,', dids: ',2554,', dealswith: ',103171,',
+  shared_by_agent_nid: '5', shared_by_agent_name: 'Someone', shared_contact_cids: ',99,', share_conversation_id: '3',
+});
+
+test('with a stand-in nobody sees the real agents', () => {
+  for (const extra of [
+    {},
+    { user: { role: 8 } },
+    { user: { role: 32, neg_id: 103171, userId: 1 }, viewerOrg: { cid: '826', did: '2554', nid: '103171' } },
+  ]) {
+    const ctx = agentAb(extra);
+    const row = rowOf826();
+    assert.equal(maskPropertyRows([row], ctx), true);
+    assert.equal(row.cids, ',site7,');
+    assert.equal(row.dids + row.dealswith, '');
+    assert.deepEqual(Object.keys(row).filter((k) => k.startsWith('share')), []);
+    const { companies } = pruneCompanies({ rows: [row], companies: [{ c: '826' }, { c: '99' }], agentsHidden: true, ctx });
+    assert.deepEqual(companies.map((c) => [c.c, c.name, c.phone, c.logo_url]), [['site7', 'SHW', '01273 876 200', '']]);
+  }
+});
+
+test('a stand-in leaves the other parts to the usual rules', () => {
+  const hidden = rowOf826();
+  maskPropertyRow(hidden, agentAb());
+  assert.equal(hidden.streetnumber, '');
+  const admins = rowOf826();
+  maskPropertyRow(admins, agentAb({ user: { role: 8 } }));
+  assert.equal(admins.streetnumber, '12');
+});
+
+test('a stand-in site looks up every agent: they may still filter by their own agency', () => {
+  const user = { role: 8, neg_id: 1, userId: 1 };
+  assert.equal(needsViewerOrg(agentAb({ user }), user), true);
+  assert.equal(needsViewerOrg(buildHideContext({ advertiserId: 1, user }), user), false);
 });

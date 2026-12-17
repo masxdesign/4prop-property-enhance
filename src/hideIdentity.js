@@ -84,6 +84,12 @@ const ADDRESS_COLUMNS = {
 };
 const ADDRESS_BITS = 2 | 4 | 32 | 64 | 128;
 
+/** Which agent shared the property with the viewer (property-pub agentb/enrichment.js). */
+const SHARED_BY_COLUMNS = [
+  'shared_by_agent_nid', 'shared_by_agent_name', 'shared_by_agent_picture', 'shared_at',
+  'shared_contact_cids', 'share_conversation_id',
+];
+
 /**
  * Decimal places kept on latitude / longitude when any address part is hidden: 3 is
  * about 110 m north-south, enough for the map to show the area without pinning the
@@ -93,9 +99,15 @@ export const HIDDEN_ADDRESS_COORD_DP = 3;
 
 /**
  * The request-scoped context for masking.
+ *
+ * `stand_in` is an AgentAB site's managing agent ({ name, phone }: their company and its
+ * phone). With one, every property's agents are hidden from EVERYONE, whatever the agents
+ * chose in EACH, the site's mask, or who is looking (super admins and the real agents too),
+ * and the stand-in is shown as the company, with no logo.
+ *
  * @param {{
  *   advertiserId: number|string,
- *   advertiser?: { name?: string, logo_url?: string, hide_identity_mask?: number|null, hide_identity_agents_see_all?: boolean } | null,
+ *   advertiser?: { name?: string, logo_url?: string, hide_identity_mask?: number|null, hide_identity_agents_see_all?: boolean, stand_in?: { name?: string, phone?: string }|null } | null,
  *   user?: { role?: number, neg_id?: unknown } | null,
  *   viewerOrg?: { cid?: string, did?: string, nid?: string } | null,
  * }} input
@@ -110,13 +122,17 @@ export function buildHideContext({ advertiserId, advertiser = null, user = null,
     siteName: advertiser?.name || 'This site',
     siteLogoUrl: advertiser?.logo_url || '',
     mask: advertiser?.hide_identity_mask ?? null,
+    standIn: advertiser?.stand_in ?? null,
     seeAll,
     viewerOrg: seeAll ? null : viewerOrg,
   };
 }
 
-/** Does the viewer need their agency looked up (agents only, and only if not seeing all)? */
-export const needsViewerOrg = (ctx, user) => !ctx.seeAll && Boolean(user?.userId && user?.neg_id);
+/**
+ * Does the viewer need their agency looked up? Agents only, and only if not seeing all; with
+ * a stand-in always, as nobody sees the agents there (filtering by their own agency still works).
+ */
+export const needsViewerOrg = (ctx, user) => (Boolean(ctx.standIn) || !ctx.seeAll) && Boolean(user?.userId && user?.neg_id);
 
 const listHas = (csv, id) => Boolean(id) && `,${String(csv ?? '')},`.replace(/\s+/g, '').includes(`,${id},`);
 
@@ -152,11 +168,18 @@ const roundCoord = (v) => {
  *   price           price
  *   rent & rates    rent, and each floor's service charge / rates / rent
  *   agents          cids → the site-owner placeholder; dids, bids, dealswith blanked
+ *                   (always, with a stand-in, and who shared it goes too)
  */
 export function maskPropertyRow(row, ctx) {
-  if (!row || !ctx || ctx.seeAll) return { bits: 0 };
-  const parts = hiddenParts(row.hideidentity, ctx.mask);
-  if (!parts.bits || isOwnListing(row, ctx.viewerOrg)) return { bits: 0 };
+  if (!row || !ctx) return { bits: 0 };
+  const exempt = ctx.seeAll || isOwnListing(row, ctx.viewerOrg);
+  const parts = hiddenParts(exempt ? 0 : row.hideidentity, ctx.mask);
+  if (ctx.standIn) {
+    parts.agents = true;
+    parts.bits |= 1;
+    for (const c of SHARED_BY_COLUMNS) delete row[c];
+  }
+  if (!parts.bits) return { bits: 0 };
 
   for (const [part, col] of Object.entries(ADDRESS_COLUMNS)) {
     if (parts[part] && col in row) row[col] = '';
@@ -188,15 +211,18 @@ export function maskPropertyRows(rows, ctx) {
   return agentsHidden;
 }
 
-/** The site itself as a raw company row (the brand-row shape getCompanies returns). */
+/**
+ * The site itself as a raw company row (the brand-row shape getCompanies returns), or the
+ * stand-in: its name and phone, no logo.
+ */
 export function siteOwnerCompanyRow(ctx) {
   return {
     c: siteOwnerCid(ctx.advertiserId),
-    name: ctx.siteName,
-    phone: '',
+    name: ctx.standIn?.name || ctx.siteName,
+    phone: ctx.standIn?.phone || '',
     a: '', p: '', s: '', d: '', b: '',
     branch: '', department: '',
-    logo_url: ctx.siteLogoUrl,
+    logo_url: ctx.standIn ? '' : ctx.siteLogoUrl,
     site_owner: true,
   };
 }
